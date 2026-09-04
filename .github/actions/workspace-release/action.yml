@@ -72,4 +72,19 @@ runs:
         CARGO_REGISTRY_TOKEN: ${{ inputs.cargo-registry-token }}
       run: |
         echo "Publishing workspace crates to crates.io"
-        cargo publish --workspace
+
+        max_attempts=6
+        for attempt in $(seq 1 "$max_attempts"); do
+          if cargo publish --workspace; then
+            exit 0
+          fi
+
+          if [ "$attempt" -eq "$max_attempts" ]; then
+            echo "::error::cargo publish --workspace failed after $max_attempts attempts."
+            exit 1
+          fi
+
+          wait_seconds=$(( 60 * attempt < 300 ? 60 * attempt : 300 ))
+          echo "::warning::cargo publish --workspace failed (attempt $attempt/$max_attempts), possibly due to crates.io rate limiting. Retrying in ${wait_seconds}s..."
+          sleep "$wait_seconds"
+        done
